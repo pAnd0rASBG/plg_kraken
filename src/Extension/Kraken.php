@@ -11,6 +11,8 @@
 namespace Itsp\Plugin\MediaAction\Kraken\Extension;
 
 use Joomla\CMS\Application\CMSApplication;
+use Joomla\Component\Media\Administrator\Exception\FileExistsException;
+use Joomla\Component\Media\Administrator\Exception\FileNotFoundException;
 use Joomla\Component\Media\Administrator\Plugin\MediaActionPlugin;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -84,36 +86,51 @@ final class Kraken extends MediaActionPlugin
 			    // Lossy Optimization Settings
 			    $kParams["lossy"] = true;
 			    $kParams["quality"] = (int)$this->params->get('qual', 70);
-			    $kParams["sampling_scheme"] = $this->params->get('chroma', '4:2:2');
+			    $kParams["sampling_scheme"] = $this->params->get('chroma', '4:2:0');
 		    }else{
 			    // Lossless Optimization
 			    $kParams["lossy"] = false;
-		    }
-
-		    //Meta Settings
-		    if($this->params->get('metapreserve', 0)){
-			    // Preserve some or all Meta Data
-			    $meta = array();
-			    $meta[] = ($this->params->get('metaprofile', 0) ? "profile" : "");
-			    $meta[] = ($this->params->get('metadate', 0) ? "date" : "");
-			    $meta[] = ($this->params->get('metacopyright', 0) ? "copyright" : "");
-			    $meta[] = ($this->params->get('metageotag', 0) ? "geotag" : "");
-			    $meta[] = ($this->params->get('metaorientation', 0) ? "orientation" : "");
-			    // add cleaned up array
-			    $kParams["preserve_meta"] = array_values(array_filter($meta, function($value) { return $value !== ''; }));
 		    }
 	    }else{
 		    $kParams["lossy"] = true;
 	    }
 
+	    // Meta Settings (independent of the optimization settings)
+	    if($this->params->get('metapreserve', 0)){
+		    // Preserve some or all Meta Data
+		    $meta = array();
+		    foreach (['profile', 'date', 'copyright', 'geotag', 'orientation'] as $tag) {
+			    if ($this->params->get('meta' . $tag, 0)) {
+				    $meta[] = $tag;
+			    }
+		    }
+		    $kParams["preserve_meta"] = $meta;
+	    }
+
 	    // Image Orientation
 	    $kParams["auto_orient"] = (bool) $this->params->get('autoorientation', 0);
 
-	    // skip WebP conversion if animated gif (unsupported by Kraken at this point)
-	    $kParams["webp"] = false;
-	    if($this->params->get('webp', 0)){
-		    if(!$this->checkAnimation($item->data)){
-			    $kParams["webp"] = true;
+	    // Only convert new files: an existing file has to keep its name and format when it is edited.
+	    // Also skip WebP conversion if animated gif (unsupported by Kraken at this point)
+	    $kParams["webp"] = $isNew
+		    && $item->extension !== 'webp'
+		    && $this->params->get('webp', 0)
+		    && !$this->checkAnimation($item->data);
+
+	    // The name the optimized file is going to be saved as
+	    $newName = $item->name;
+
+	    if ($isNew) {
+		    if ($kParams["webp"]) {
+			    $newName = preg_replace('/\.[^.]+$/', '.webp', $newName);
+		    }
+		    if ($this->params->get('lowercase', 1)) {
+			    $newName = strtolower($newName);
+		    }
+
+		    // Joomla only checked the original name, so make sure we don't silently overwrite another file
+		    if ($newName !== $item->name && !$this->isOverride() && $this->fileExists($item->adapter, $item->path . '/' . $newName)) {
+			    throw new FileExistsException();
 		    }
 	    }
 
@@ -135,19 +152,55 @@ final class Kraken extends MediaActionPlugin
 
 	    $response = $this->upload($kParams);
 
-	    if ($response->success !== false) {
-		    $this->app->enqueueMessage('Kraken saved ' . $this->formatSizeUnits($response->saved_bytes), 'info');
-			if ($kParams["webp"] === true) {
+	    if ($response->success === true) {
+		    $this->app->enqueueMessage('Kraken saved ' . $this->formatSizeUnits($response->saved_bytes ?? 0), 'info');
+			if ($kParams["webp"]) {
 				$item->extension = 'webp';
-				$item->name = preg_replace("/(.*).(png|gif|jp(e)?g)/i", "$1.webp", $item->name);
 			}
-			if ($this->params->get('lowercase', 1)) {
-				$item->name = strtolower($item->name);
-			}
+			$item->name = $newName;
 			$item->data = $response->data;
 	    } else {
+		    // The original image is kept
 		    $this->app->enqueueMessage('Kraken failed: ' . $response->error, 'error');
 	    }
+	}
+
+	/**
+	 * Checks if the user confirmed to overwrite existing files.
+	 *
+	 * @return bool
+	 *
+	 * @since 2.0.5
+	 */
+	private function isOverride(): bool
+	{
+		$input = $this->app->getInput();
+
+		// The web services API overrides by default when updating a file
+		return (bool) $input->json->get('override', $input->getMethod() === 'PATCH');
+	}
+
+	/**
+	 * Checks if a file exists in the given media adapter.
+	 *
+	 * @param string $adapter The media adapter
+	 * @param string $path    The path of the file
+	 *
+	 * @return bool
+	 *
+	 * @since 2.0.5
+	 */
+	private function fileExists(string $adapter, string $path): bool
+	{
+		try {
+			$this->app->bootComponent('com_media')->getMVCFactory()
+				->createModel('Api', 'Administrator', ['ignore_request' => true])
+				->getFile($adapter, $path);
+		} catch (FileNotFoundException $e) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**
@@ -180,6 +233,9 @@ final class Kraken extends MediaActionPlugin
             $file = new \CURLStringFile($kParams['file'], $kParams['name'], $kParams['mime']);
         }
 
+		// Without conversion the format stays the same, go by the content as the extension might be wrong
+		$expectedMime = $kParams['webp'] ? 'image/webp' : (@getimagesizefromstring($kParams['file'])['mime'] ?? $kParams['mime']);
+
 		unset($kParams['file']);
 		unset($kParams['name']);
 		unset($kParams['mime']);
@@ -201,26 +257,57 @@ final class Kraken extends MediaActionPlugin
         curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, $this->params->get('verifypeer', 1));
 		curl_setopt($curl, CURLOPT_TIMEOUT, 30);
 
-		$response = json_decode(curl_exec($curl));
+		$response = json_decode((string) curl_exec($curl));
 
         if (!class_exists('CURLStringFile' )) {
             // pre PHP 8.1 - remove temp file
             unlink($tmpfile);
         }
 
-		if ($response === null) {
+		if (!\is_object($response)) {
+			// No valid answer from the API
 			$response = new \StdClass();
 			$response->success = false;
-			$response->error = "cURL Error: " . curl_error($curl);
+			$response->error = $this->getCurlError($curl);
+		} elseif (($response->success ?? false) !== true || empty($response->kraked_url)) {
+			// The API returned an error
+			$response->success = false;
+			$response->error = $response->message ?? $response->error ?? $this->getCurlError($curl);
 		} else {
-			curl_setopt($curl, CURLOPT_POST, 0);
+			curl_setopt($curl, CURLOPT_HTTPGET, true);
 			curl_setopt($curl, CURLOPT_URL, $response->kraked_url);
-			$response->data = curl_exec($curl);
+			$data = curl_exec($curl);
+
+			if (!\is_string($data) || curl_getinfo($curl, CURLINFO_HTTP_CODE) !== 200) {
+				$response->success = false;
+				$response->error = 'Download failed - ' . $this->getCurlError($curl);
+			} elseif ((@getimagesizefromstring($data)['mime'] ?? '') !== $expectedMime) {
+				$response->success = false;
+				$response->error = 'Downloaded file is not a valid ' . $expectedMime . ' image';
+			} else {
+				$response->data = $data;
+			}
 		}
 
 		curl_close($curl);
 
 		return $response;
+	}
+
+	/**
+	 * Returns a description of the last cURL error, or the HTTP status if the transfer itself succeeded.
+	 *
+	 * @param \CurlHandle|resource $curl The cURL handle
+	 *
+	 * @return string
+	 *
+	 * @since 2.0.5
+	 */
+	private function getCurlError($curl): string
+	{
+		return curl_errno($curl)
+			? 'cURL Error: ' . curl_error($curl)
+			: 'Unexpected response (HTTP ' . curl_getinfo($curl, CURLINFO_HTTP_CODE) . ')';
 	}
 
 	/**
