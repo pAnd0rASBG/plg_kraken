@@ -64,7 +64,7 @@ namespace {
     use Joomla\Component\Media\Administrator\Exception\FileExistsException;
     use Joomla\Database\DatabaseInterface;
 
-    $root = rtrim((string) getenv('JOOMLA_ROOT'), '/');
+    $root = (string) realpath((string) getenv('JOOMLA_ROOT'));
 
     if (!is_file($root . '/configuration.php')) {
         fwrite(STDERR, "Set JOOMLA_ROOT to an installed, disposable Joomla.\n");
@@ -88,6 +88,11 @@ namespace {
             // Only count what the plugin itself does, not what core does while it is on the call stack
             $trace  = debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT, 3);
             $caller = $trace[2] ?? [];
+
+            // Joomla 5.4 injects the dispatcher into every plugin itself, core plugins included
+            if (str_ends_with($caller['file'] ?? '', '/src/Plugin/PluginHelper.php') && ($caller['function'] ?? '') === 'setDispatcher') {
+                return true;
+            }
 
             if (str_contains($file, '/media-action/kraken/')
                 || str_contains($caller['file'] ?? '', '/media-action/kraken/')
