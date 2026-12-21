@@ -14,6 +14,7 @@ use Joomla\CMS\Application\CMSApplication;
 use Joomla\Component\Media\Administrator\Exception\FileExistsException;
 use Joomla\Component\Media\Administrator\Exception\FileNotFoundException;
 use Joomla\Component\Media\Administrator\Plugin\MediaActionPlugin;
+use Joomla\Filesystem\File;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -124,6 +125,10 @@ final class Kraken extends MediaActionPlugin
 		    if ($kParams["webp"]) {
 			    $newName = preg_replace('/\.[^.]+$/', '.webp', $newName);
 		    }
+
+		    // The adapter saves the file under a normalised name, so continue with that one
+		    $newName = $this->getSafeName($newName);
+
 		    if ($this->params->get('lowercase', 1)) {
 			    $newName = strtolower($newName);
 		    }
@@ -178,6 +183,28 @@ final class Kraken extends MediaActionPlugin
 
 		// The web services API overrides by default when updating a file
 		return (bool) $input->json->get('override', $input->getMethod() === 'PATCH');
+	}
+
+	/**
+	 * Normalises a file name the same way as the local filesystem adapter does when it creates a file.
+	 *
+	 * @param string $name The file name
+	 *
+	 * @return string The normalised name, or the given one if nothing would be left of it
+	 *
+	 * @since 2.1.0
+	 */
+	private function getSafeName(string $name): string
+	{
+		$safeName  = File::makeSafe($name);
+		$extension = File::getExt($safeName);
+
+		if ($safeName === '' || $extension === '') {
+			// Let the adapter decide
+			return $name;
+		}
+
+		return substr($safeName, 0, -\strlen($extension)) . strtolower($extension);
 	}
 
 	/**
