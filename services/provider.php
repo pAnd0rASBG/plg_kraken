@@ -15,7 +15,6 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\DI\Container;
 use Joomla\DI\ServiceProviderInterface;
-use Joomla\Event\DispatcherInterface;
 use Itsp\Plugin\MediaAction\Kraken\Extension\Kraken;
 
 return new class () implements ServiceProviderInterface {
@@ -33,9 +32,7 @@ return new class () implements ServiceProviderInterface {
         $container->set(
             PluginInterface::class,
             function (Container $container) {
-                $dispatcher = $container->get(DispatcherInterface::class);
-                $plugin     = new Kraken(
-                    $dispatcher,
+                $plugin = new Kraken(
                     (array) PluginHelper::getPlugin('media-action', 'kraken')
                 );
                 $plugin->setApplication(Factory::getApplication());
