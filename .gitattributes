@@ -3,3 +3,4 @@
 .gitignore export-ignore
 CLAUDE.md export-ignore
 tests export-ignore
+manifest.xml export-ignore

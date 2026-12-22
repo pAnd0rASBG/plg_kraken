@@ -1,0 +1,64 @@
+name: Release
+
+# 1. Run this workflow: tests, version, tag and GitHub release are created.
+# 2. Merge the pull request it opens: only then do installed sites see the update.
+on:
+  workflow_dispatch:
+    inputs:
+      level:
+        description: 'patch = bug fixes, minor = features, major = breaking changes'
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LEVEL: ${{ inputs.level }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Set version, tag and build the package
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          version="$(php .github/scripts/release.php bump "$LEVEL")"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          git switch -c "release/$version"
+          git diff --quiet || git commit -am "Release $version"
+          git tag -a "$version" -m "$version"
+          git archive --format=zip --prefix=plg_kraken/ -o "$RUNNER_TEMP/plg_kraken-$version.zip" "$version"
+      - name: Prepare the update server entry
+        run: |
+          hash="$(sha512sum "$RUNNER_TEMP/plg_kraken-$VERSION.zip" | cut -d' ' -f1)"
+          php .github/scripts/release.php publish "$VERSION" "$hash"
+          git commit -am "Offer $VERSION on the update server"
+      - name: Publish the GitHub release
+        run: |
+          git push origin "release/$VERSION" "$VERSION"
+          gh release create "$VERSION" "$RUNNER_TEMP/plg_kraken-$VERSION.zip" --verify-tag --title "$VERSION" --generate-notes
+      - name: Open the go-live pull request
+        run: |
+          # Runs for pull requests opened with this token don't start by themselves
+          gh workflow run tests.yml --ref "release/$VERSION"
+          gh pr create --base master --head "release/$VERSION" --title "Go live: $VERSION" \
+            --body "Merging offers $VERSION to all installed sites. Install the package from the release on staging first." \
+            || echo "::warning::Release $VERSION is published, but the pull request could not be created. Open it by hand from release/$VERSION."

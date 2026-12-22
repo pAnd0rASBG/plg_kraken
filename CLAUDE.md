@@ -13,7 +13,7 @@ Supported: Joomla 5.4 and 6.x, PHP 8.1 and later.
 ## Never
 
 - Change `manifest.xml`: on `master` it is the live update server for every installed site.
-- Change the version number in `kraken.xml`, create tags or merge. A human does the release.
+- Change the version number in `kraken.xml`, create tags or merge. Releases are made with the Release workflow, started by a human.
 - Weaken, skip or delete a test to make it pass.
 - Change `.github/` or the update server URL.
 - Call the real Kraken API or write credentials to code, logs or comments.
