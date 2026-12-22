@@ -26,6 +26,12 @@ Images that are already on your site are not changed until you edit or replace t
 
 For Joomla 4 and 5.0 to 5.3, use [version 2.0.5](https://github.com/pAnd0rASBG/plg_kraken/releases/tag/2.0.5).
 
+## Donate
+
+If you like the plugin, please feel free to donate to the author, highly appreciated :)
+
+[![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=PGLBLNLBN8RVQ)
+
 ## Installation
 
 1. Download `plg_kraken-x.y.z.zip` from the [latest release](https://github.com/pAnd0rASBG/plg_kraken/releases/latest).
@@ -75,9 +81,3 @@ Found a bug or have an idea? Please [open an issue](https://github.com/pAnd0rASB
 ## License
 
 GNU General Public License version 2 or later, see [LICENSE](LICENSE).
-
-## Donate
-
-If you like the plugin, please feel free to donate to the author, highly appreciated :)
-
-[![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=PGLBLNLBN8RVQ)
