@@ -220,6 +220,30 @@ namespace {
 
         return $mime('photo.webp') === 'image/webp';
     });
+    $test('confirmed overwrite replaces the file itself and leaves others alone', function () use ($model, $adapter, $path, $img, $mime, $dir, $app) {
+        file_put_contents("$dir/photo.jpg", 'OLD');
+        file_put_contents("$dir/photo.webp", 'KEEP');
+        $app->getInput()->json->set('override', true);
+        $n = $model->createFile($adapter, 'photo.jpg', $path, $img('jpeg'), true);
+
+        return [$n, $mime('photo.jpg'), file_get_contents("$dir/photo.webp")] === ['photo.jpg', 'image/jpeg', 'KEEP'] ?: 'saved as ' . $n;
+    });
+    $test('confirmed overwrite keeps upper case letters', function () use ($model, $adapter, $path, $img, $mime, $dir, $app) {
+        file_put_contents("$dir/Photo.webp", 'OLD');
+        $app->getInput()->json->set('override', true);
+        $n     = $model->createFile($adapter, 'Photo.webp', $path, $img('webp'), true);
+        $files = array_map('basename', glob("$dir/*"));
+
+        return [$n, $files, $mime('Photo.webp')] === ['Photo.webp', ['Photo.webp'], 'image/webp'] ?: [$n, $files];
+    });
+    $test('confirmed overwrite finds the file under its normalised name', function () use ($model, $adapter, $path, $img, $mime, $dir, $app) {
+        file_put_contents("$dir/photo 1.jpg", 'OLD');
+        $app->getInput()->json->set('override', true);
+        $model->createFile($adapter, 'photo (1).jpg', $path, $img('jpeg'), true);
+        $files = array_map('basename', glob("$dir/*"));
+
+        return [$files, $mime('photo 1.jpg')] === [['photo 1.jpg'], 'image/jpeg'] ?: $files;
+    });
     $test('edit form event is still handled', function () use ($app) {
         $calls = 0;
         PluginHelper::importPlugin('media-action', 'kraken', true, $app->getDispatcher());
