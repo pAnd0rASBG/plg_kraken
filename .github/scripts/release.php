@@ -3,7 +3,9 @@
 /**
  * Release helper.
  *
- *   php release.php bump <patch|minor|major>   Sets the next version in kraken.xml and prints it
+ *   php release.php bump <patch|minor|major> [<tag>]
+ *                                              Sets the next version in kraken.xml and prints it.
+ *                                              Ignores the given tag, to continue a release that is already tagged
  *   php release.php publish <version> <sha512> Adds the version to manifest.xml, the live update server
  */
 
@@ -20,6 +22,7 @@ $fail = function (string $message): never {
 switch ($argv[1] ?? '') {
     case 'bump':
         $tags = preg_grep('/^\d+\.\d+\.\d+$/', explode("\n", (string) shell_exec('git -C ' . escapeshellarg($root) . ' tag')));
+        $tags = array_diff($tags, [$argv[3] ?? '']);
         usort($tags, 'version_compare');
         $latest           = end($tags) ?: '0.0.0';
         [$ma, $mi, $pa]   = array_map('intval', explode('.', $latest));
@@ -80,5 +83,5 @@ switch ($argv[1] ?? '') {
         break;
 
     default:
-        $fail('Usage: release.php bump <level> | publish <version> <sha512>');
+        $fail('Usage: release.php bump <level> [<tag>] | publish <version> <sha512>');
 }
