@@ -4,6 +4,27 @@
 		<description>The Kraken image optimizer plugin for Joomla</description>
 		<element>kraken</element>
 		<type>plugin</type>
+		<version>2.1.1</version>
+		<infourl title="Kraken 2.1.1">https://github.com/pAnd0rASBG/plg_kraken/releases/tag/2.1.1</infourl>
+		<downloads>
+			<downloadurl type="update" format="zip">https://github.com/pAnd0rASBG/plg_kraken/releases/download/2.1.1/plg_kraken-2.1.1.zip</downloadurl>
+		</downloads>
+		<sha512>f39da270de210b35543b06ddf48f30218b3679219f83b5e8b9c417891be918b3fefb4d0652c2c529d584f25bf9706f1abe58f8e68b97b635aacf5c56a2ecc556</sha512>
+		<tags>
+			<tag>stable</tag>
+		</tags>
+		<maintainer>Christoph Schafflinger</maintainer>
+		<maintainerurl>https://www.meinweb.cc/</maintainerurl>
+		<targetplatform name="joomla" version="(5\.4|6\.[0-9]+)"/>
+		<php_minimum>8.1</php_minimum>
+		<client>site</client>
+		<folder>media-action</folder>
+	</update>
+	<update>
+		<name>Kraken Image Optimizer</name>
+		<description>The Kraken image optimizer plugin for Joomla</description>
+		<element>kraken</element>
+		<type>plugin</type>
 		<version>2.1.0</version>
 		<infourl title="Kraken 2.1.0">https://github.com/pAnd0rASBG/plg_kraken/releases/tag/2.1.0</infourl>
 		<downloads>
