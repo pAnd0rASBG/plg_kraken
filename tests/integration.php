@@ -233,6 +233,36 @@ namespace {
 
         return $calls >= 1;
     });
+    $test('API secret is a password field and a saved secret survives saving the form again', function () use ($db) {
+        // Simulates an existing site: the secret was saved while the field was still a text field
+        $saved  = 'Ab3+/x=&"\' 9f';
+        $params = json_encode(['apikey' => 'k', 'apisecret' => $saved]);
+        $db->setQuery('UPDATE #__extensions SET params = ' . $db->quote($params) . " WHERE type = 'plugin' AND folder = 'media-action' AND element = 'kraken'")->execute();
+        $stored = json_decode($db->setQuery("SELECT params FROM #__extensions WHERE type = 'plugin' AND folder = 'media-action' AND element = 'kraken'")->loadResult(), true);
+
+        $form = Form::getInstance('plg_media-action_kraken.config.test', JPATH_PLUGINS . '/media-action/kraken/kraken.xml', ['control' => 'jform'], true, '/extension/config/fields');
+        $form->bind(['params' => $stored]);
+        $field = $form->getField('apisecret', 'params');
+
+        if (strtolower($field->type) !== 'password') {
+            return 'field type is ' . $field->type;
+        }
+
+        // The form must send the saved secret back unchanged, otherwise the next save empties it
+        if (!preg_match('/<input[^>]*name="jform\[params\]\[apisecret\]"[^>]*>/', $field->input, $m)
+            || !preg_match('/\svalue="([^"]*)"/', $m[0], $v)) {
+            return 'no value in rendered input: ' . ($m[0] ?? $field->input);
+        }
+
+        $submitted = ['params' => ['apikey' => 'k', 'apisecret' => html_entity_decode($v[1], ENT_QUOTES | ENT_HTML5)]];
+        $filtered  = $form->filter($submitted);
+
+        if ($form->validate($filtered) !== true) {
+            return 'validation failed';
+        }
+
+        return ($filtered['params']['apisecret'] ?? null) === $saved ?: 'saved again as ' . json_encode($filtered['params']['apisecret'] ?? null);
+    });
     $test('no deprecations caused by the plugin', fn () => class_exists('Itsp\Plugin\MediaAction\Kraken\Extension\Kraken', false) && !$deprecations ?: array_keys($deprecations));
 
     array_map('unlink', glob("$dir/*"));

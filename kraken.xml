@@ -31,7 +31,7 @@
 				/>
 				<field
 						name="apisecret"
-						type="text"
+						type="password"
 						label="PLG_MEDIA-ACTION_KRAKEN_API_SECRET_LABEL"
 						description="PLG_MEDIA-ACTION_KRAKEN_API_SECRET_DESC"
 						hint="PLG_MEDIA-ACTION_KRAKEN_API_SECRET_HINT"
