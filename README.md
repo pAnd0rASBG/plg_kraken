@@ -1,3 +1,5 @@
+![Kraken Image Optimization Plugin for Joomla](docs/images/banner.png)
+
 # Kraken Image Optimization Plugin for Joomla
 
 [![Tests](https://github.com/pAnd0rASBG/plg_kraken/actions/workflows/tests.yml/badge.svg)](https://github.com/pAnd0rASBG/plg_kraken/actions/workflows/tests.yml)
