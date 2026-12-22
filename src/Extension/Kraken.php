@@ -10,10 +10,12 @@
 
 namespace Itsp\Plugin\MediaAction\Kraken\Extension;
 
-use Joomla\CMS\Application\CMSApplication;
+use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\Component\Media\Administrator\Exception\FileExistsException;
 use Joomla\Component\Media\Administrator\Exception\FileNotFoundException;
 use Joomla\Component\Media\Administrator\Plugin\MediaActionPlugin;
+use Joomla\Event\SubscriberInterface;
+use Joomla\Filesystem\File;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -24,17 +26,8 @@ use Joomla\Component\Media\Administrator\Plugin\MediaActionPlugin;
  *
  * @since  2.0.0
  */
-final class Kraken extends MediaActionPlugin
+final class Kraken extends MediaActionPlugin implements SubscriberInterface
 {
-	/**
-	 * Application object.
-	 *
-	 * @var    CMSApplication
-	 * @since  4.0.0
-	 * @deprecated 6.0 Is needed for template overrides, use getApplication instead
-	 */
-	protected $app;
-
 	/**
 	 * Kraken authentication object
 	 *
@@ -43,20 +36,35 @@ final class Kraken extends MediaActionPlugin
 	 */
 	protected array $auth = array();
 
+	/**
+	 * Returns an array of events this subscriber will listen to.
+	 *
+	 * @return  array
+	 *
+	 * @since   2.1.0
+	 */
+	public static function getSubscribedEvents(): array
+	{
+		return array_merge(parent::getSubscribedEvents(), [
+			'onContentBeforeSave' => 'onContentBeforeSave',
+		]);
+	}
+
     /**
      * The save event.
      *
-     * @param   string   $context  The context
-     * @param   object   $item     The item
-     * @param   boolean  $isNew    Is new item
-     * @param   array    $data     The validated data
+     * @param   BeforeSaveEvent  $event  The event instance
      *
      * @return  void
      *
      * @since   4.0.0
      */
-	public function onContentBeforeSave($context, $item, $isNew, $data = []): void
+	public function onContentBeforeSave(BeforeSaveEvent $event): void
     {
+        $context = $event->getContext();
+        $item    = $event->getItem();
+        $isNew   = $event->getIsNew();
+
         if ($context != 'com_media.file') {
             return;
         }
@@ -124,6 +132,10 @@ final class Kraken extends MediaActionPlugin
 		    if ($kParams["webp"]) {
 			    $newName = preg_replace('/\.[^.]+$/', '.webp', $newName);
 		    }
+
+		    // The adapter saves the file under a normalised name, so continue with that one
+		    $newName = $this->getSafeName($newName);
+
 		    if ($this->params->get('lowercase', 1)) {
 			    $newName = strtolower($newName);
 		    }
@@ -153,7 +165,7 @@ final class Kraken extends MediaActionPlugin
 	    $response = $this->upload($kParams);
 
 	    if ($response->success === true) {
-		    $this->app->enqueueMessage('Kraken saved ' . $this->formatSizeUnits($response->saved_bytes ?? 0), 'info');
+		    $this->getApplication()->enqueueMessage('Kraken saved ' . $this->formatSizeUnits($response->saved_bytes ?? 0), 'info');
 			if ($kParams["webp"]) {
 				$item->extension = 'webp';
 			}
@@ -161,7 +173,7 @@ final class Kraken extends MediaActionPlugin
 			$item->data = $response->data;
 	    } else {
 		    // The original image is kept
-		    $this->app->enqueueMessage('Kraken failed: ' . $response->error, 'error');
+		    $this->getApplication()->enqueueMessage('Kraken failed: ' . $response->error, 'error');
 	    }
 	}
 
@@ -174,10 +186,32 @@ final class Kraken extends MediaActionPlugin
 	 */
 	private function isOverride(): bool
 	{
-		$input = $this->app->getInput();
+		$input = $this->getApplication()->getInput();
 
 		// The web services API overrides by default when updating a file
 		return (bool) $input->json->get('override', $input->getMethod() === 'PATCH');
+	}
+
+	/**
+	 * Normalises a file name the same way as the local filesystem adapter does when it creates a file.
+	 *
+	 * @param string $name The file name
+	 *
+	 * @return string The normalised name, or the given one if nothing would be left of it
+	 *
+	 * @since 2.1.0
+	 */
+	private function getSafeName(string $name): string
+	{
+		$safeName  = File::makeSafe($name);
+		$extension = File::getExt($safeName);
+
+		if ($safeName === '' || $extension === '') {
+			// Let the adapter decide
+			return $name;
+		}
+
+		return substr($safeName, 0, -\strlen($extension)) . strtolower($extension);
 	}
 
 	/**
@@ -193,7 +227,7 @@ final class Kraken extends MediaActionPlugin
 	private function fileExists(string $adapter, string $path): bool
 	{
 		try {
-			$this->app->bootComponent('com_media')->getMVCFactory()
+			$this->getApplication()->bootComponent('com_media')->getMVCFactory()
 				->createModel('Api', 'Administrator', ['ignore_request' => true])
 				->getFile($adapter, $path);
 		} catch (FileNotFoundException $e) {
@@ -288,8 +322,6 @@ final class Kraken extends MediaActionPlugin
 				$response->data = $data;
 			}
 		}
-
-		curl_close($curl);
 
 		return $response;
 	}

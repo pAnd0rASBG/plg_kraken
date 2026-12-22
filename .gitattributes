@@ -1,0 +1,5 @@
+.gitattributes export-ignore
+.github export-ignore
+.gitignore export-ignore
+CLAUDE.md export-ignore
+tests export-ignore
