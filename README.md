@@ -1,3 +1,5 @@
+![Kraken Image Optimization Plugin for Joomla](docs/images/banner.png)
+
 # Kraken Image Optimization Plugin for Joomla
 
 [![Tests](https://github.com/pAnd0rASBG/plg_kraken/actions/workflows/tests.yml/badge.svg)](https://github.com/pAnd0rASBG/plg_kraken/actions/workflows/tests.yml)
@@ -23,6 +25,12 @@ Images that are already on your site are not changed until you edit or replace t
 - A kraken.io account ([sign up here](https://kraken.io/signup/?ref=1689ba61070f), a free account is available)
 
 For Joomla 4 and 5.0 to 5.3, use [version 2.0.5](https://github.com/pAnd0rASBG/plg_kraken/releases/tag/2.0.5).
+
+## Donate
+
+If you like the plugin, please feel free to donate to the author, highly appreciated :)
+
+[![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=PGLBLNLBN8RVQ)
 
 ## Installation
 
@@ -73,9 +81,3 @@ Found a bug or have an idea? Please [open an issue](https://github.com/pAnd0rASB
 ## License
 
 GNU General Public License version 2 or later, see [LICENSE](LICENSE).
-
-## Donate
-
-If you like the plugin, please feel free to donate to the author, highly appreciated :)
-
-[![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=PGLBLNLBN8RVQ)
