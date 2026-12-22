@@ -118,6 +118,11 @@ final class Kraken extends MediaActionPlugin implements SubscriberInterface
 	    // Image Orientation
 	    $kParams["auto_orient"] = (bool) $this->params->get('autoorientation', 0);
 
+	    // Joomla also reports a confirmed overwrite as new, but the file the user agreed to replace already exists
+	    if ($isNew && $this->isOverride() && $this->fileExists($item->adapter, $item->path . '/' . $this->getSafeName($item->name))) {
+		    $isNew = false;
+	    }
+
 	    // Only convert new files: an existing file has to keep its name and format when it is edited.
 	    // Also skip WebP conversion if animated gif (unsupported by Kraken at this point)
 	    $kParams["webp"] = $isNew
